@@ -1,0 +1,29 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:s="clr-namespace:System;assembly=mscorlib">
+    <s:String x:Key="flowlauncher_plugin_flowbattery_title">FlowBattery</s:String>
+    <s:String x:Key="flowlauncher_plugin_flowbattery_description">Akkuinformationen für Windows</s:String>
+
+    <s:String x:Key="flowlauncher_plugin_flowbattery_battery_level">Akkustand: {0} %</s:String>
+    <s:String x:Key="flowlauncher_plugin_flowbattery_battery_level_unavailable">Akkustand nicht verfügbar</s:String>
+    <s:String x:Key="flowlauncher_plugin_flowbattery_battery_status_discharging">Akkubetrieb · Wird entladen</s:String>
+    <s:String x:Key="flowlauncher_plugin_flowbattery_battery_status_charging">Netzbetrieb · Wird geladen</s:String>
+    <s:String x:Key="flowlauncher_plugin_flowbattery_battery_status_not_charging">Netzbetrieb · Wird nicht geladen</s:String>
+    <s:String x:Key="flowlauncher_plugin_flowbattery_battery_status_no_battery">Kein Akku vorhanden</s:String>
+    <s:String x:Key="flowlauncher_plugin_flowbattery_battery_status_unavailable">Ladestatus nicht verfügbar</s:String>
+
+    <s:String x:Key="flowlauncher_plugin_flowbattery_battery_health">Akkugesundheit: {0} %</s:String>
+    <s:String x:Key="flowlauncher_plugin_flowbattery_battery_health_unavailable">Akkugesundheit nicht verfügbar</s:String>
+    <s:String x:Key="flowlauncher_plugin_flowbattery_battery_health_description">Kapazität bei voller Ladung im Verhältnis zur Nennkapazität</s:String>
+
+    <s:String x:Key="flowlauncher_plugin_flowbattery_power_saving_on">Stromsparmodus: an</s:String>
+    <s:String x:Key="flowlauncher_plugin_flowbattery_power_saving_off">Stromsparmodus: aus</s:String>
+    <s:String x:Key="flowlauncher_plugin_flowbattery_power_saving_unavailable">Stromsparmodus: unbekannt</s:String>
+    <s:String x:Key="flowlauncher_plugin_flowbattery_power_saving_description">Aktueller Stromsparstatus von Windows</s:String>
+    <s:String x:Key="flowlauncher_plugin_flowbattery_open_power_saving_settings">Einstellungen für den Stromsparmodus öffnen</s:String>
+    <s:String x:Key="flowlauncher_plugin_flowbattery_open_power_saving_settings_error">Die Einstellungen für den Stromsparmodus konnten nicht geöffnet werden.</s:String>
+
+    <s:String x:Key="flowlauncher_plugin_flowbattery_open_battery_settings">Akkueinstellungen öffnen</s:String>
+    <s:String x:Key="flowlauncher_plugin_flowbattery_open_battery_settings_description">Öffnet die Akkuseite in den Windows-Einstellungen</s:String>
+    <s:String x:Key="flowlauncher_plugin_flowbattery_open_battery_settings_error">Die Windows-Akkueinstellungen konnten nicht geöffnet werden.</s:String>
+</ResourceDictionary>

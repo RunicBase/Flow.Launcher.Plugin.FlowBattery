@@ -1,0 +1,29 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:s="clr-namespace:System;assembly=mscorlib">
+    <s:String x:Key="flowlauncher_plugin_flowbattery_title">FlowBattery</s:String>
+    <s:String x:Key="flowlauncher_plugin_flowbattery_description">Lightweight battery information for Windows</s:String>
+
+    <s:String x:Key="flowlauncher_plugin_flowbattery_battery_level">Battery level: {0}%</s:String>
+    <s:String x:Key="flowlauncher_plugin_flowbattery_battery_level_unavailable">Battery level unavailable</s:String>
+    <s:String x:Key="flowlauncher_plugin_flowbattery_battery_status_discharging">On battery · Discharging</s:String>
+    <s:String x:Key="flowlauncher_plugin_flowbattery_battery_status_charging">Plugged in · Charging</s:String>
+    <s:String x:Key="flowlauncher_plugin_flowbattery_battery_status_not_charging">Plugged in · Not charging</s:String>
+    <s:String x:Key="flowlauncher_plugin_flowbattery_battery_status_no_battery">No battery detected</s:String>
+    <s:String x:Key="flowlauncher_plugin_flowbattery_battery_status_unavailable">Charging status unavailable</s:String>
+
+    <s:String x:Key="flowlauncher_plugin_flowbattery_battery_health">Battery health: {0}%</s:String>
+    <s:String x:Key="flowlauncher_plugin_flowbattery_battery_health_unavailable">Battery health unavailable</s:String>
+    <s:String x:Key="flowlauncher_plugin_flowbattery_battery_health_description">Full charge capacity compared with design capacity</s:String>
+
+    <s:String x:Key="flowlauncher_plugin_flowbattery_power_saving_on">Energy saver: on</s:String>
+    <s:String x:Key="flowlauncher_plugin_flowbattery_power_saving_off">Energy saver: off</s:String>
+    <s:String x:Key="flowlauncher_plugin_flowbattery_power_saving_unavailable">Energy saver: unknown</s:String>
+    <s:String x:Key="flowlauncher_plugin_flowbattery_power_saving_description">Current Windows energy saver status</s:String>
+    <s:String x:Key="flowlauncher_plugin_flowbattery_open_power_saving_settings">Open energy saver settings</s:String>
+    <s:String x:Key="flowlauncher_plugin_flowbattery_open_power_saving_settings_error">Windows energy saver settings could not be opened.</s:String>
+
+    <s:String x:Key="flowlauncher_plugin_flowbattery_open_battery_settings">Open battery settings</s:String>
+    <s:String x:Key="flowlauncher_plugin_flowbattery_open_battery_settings_description">Opens the battery page in Windows Settings</s:String>
+    <s:String x:Key="flowlauncher_plugin_flowbattery_open_battery_settings_error">Windows battery settings could not be opened.</s:String>
+</ResourceDictionary>

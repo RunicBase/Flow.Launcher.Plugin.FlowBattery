@@ -1,0 +1,13 @@
+{
+    "ID": "719D2539-2323-4C39-A194-96E0420A7A81",
+    "ActionKeyword": "bat",
+    "Name": "FlowBattery",
+    "Description": "A lightweight plugin for displaying battery level, battery health, charging status, and energy saver status.",
+    "Author": "RunicBase",
+    "Version": "1.0.0",
+    "MinimumAppVersion": "2.0.0",
+    "Language": "csharp",
+    "Website": "https://github.com/RunicBase/Flow.Launcher.Plugin.FlowBattery",
+    "IcoPath": "Images\\icon.png",
+    "ExecuteFileName": "Flow.Launcher.Plugin.FlowBattery.dll"
+}
