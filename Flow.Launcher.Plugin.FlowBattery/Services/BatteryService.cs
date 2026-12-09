@@ -20,6 +20,7 @@ public class BatteryService : IDisposable
     private IntPtr _batteryRegistrationHandle;
     private IntPtr _powerSavingRegistrationHandle;
     private bool _registrationAttempted;
+    private bool _usesEnergySaverStatus;
     private bool _batteryStatusSubscribed;
     private bool _powerSupplyStatusSubscribed;
     private volatile bool _disposed;
@@ -47,7 +48,16 @@ public class BatteryService : IDisposable
             {
                 _registrationAttempted = true;
                 _batteryRegistrationHandle = RegisterNotification(NativeMethods.BatteryPercentageRemaining);
-                _powerSavingRegistrationHandle = RegisterNotification(NativeMethods.PowerSavingStatus);
+
+                if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 26100))
+                {
+                    _powerSavingRegistrationHandle = RegisterNotification(NativeMethods.EnergySaverStatus);
+                    _usesEnergySaverStatus = _powerSavingRegistrationHandle != IntPtr.Zero;
+                }
+
+                if (!_usesEnergySaverStatus)
+                    _powerSavingRegistrationHandle = RegisterNotification(NativeMethods.PowerSavingStatus);
+
                 RegisterChargingNotifications();
             }
 
@@ -57,13 +67,14 @@ public class BatteryService : IDisposable
                 ? _cachedChargingStatus
                 : ChargingStatus.Unknown;
 
-            if ((percentage == -1 || powerSavingStatus == -1 || chargingStatus == ChargingStatus.Unknown) &&
+            bool needsLegacyPowerSavingStatus = !_usesEnergySaverStatus && powerSavingStatus == -1;
+            if ((percentage == -1 || needsLegacyPowerSavingStatus || chargingStatus == ChargingStatus.Unknown) &&
                 NativeMethods.GetSystemPowerStatus(out SystemPowerStatus status))
             {
                 if (percentage == -1 && status.BatteryLifePercent <= 100)
                     percentage = status.BatteryLifePercent;
 
-                if (powerSavingStatus == -1 && status.SystemStatusFlag <= 1)
+                if (needsLegacyPowerSavingStatus && status.SystemStatusFlag <= 1)
                     powerSavingStatus = status.SystemStatusFlag;
 
                 if (chargingStatus == ChargingStatus.Unknown)
@@ -140,6 +151,13 @@ public class BatteryService : IDisposable
             UpdateCachedValue(ref _cachedPercentage, value is >= 0 and <= 100 ? value : -1);
         else if (notification.PowerSetting == NativeMethods.PowerSavingStatus)
             UpdateCachedValue(ref _cachedPowerSavingStatus, value is 0 or 1 ? value : -1);
+        else if (notification.PowerSetting == NativeMethods.EnergySaverStatus)
+            UpdateCachedValue(ref _cachedPowerSavingStatus, (NativeMethods.EnergySaverState)value switch
+            {
+                NativeMethods.EnergySaverState.Off => 0,
+                NativeMethods.EnergySaverState.Standard or NativeMethods.EnergySaverState.HighSavings => 1,
+                _ => -1,
+            });
 
         return 0;
     }

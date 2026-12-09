@@ -14,6 +14,25 @@ namespace Flow.Launcher.Plugin.FlowBattery
         private const string TranslationPrefix = "flowlauncher_plugin_flowbattery_";
         private const string BatterySaverSettingsUri = "ms-settings:batterysaver-settings";
 
+        // Segoe Fluent Icons, ordered from 0% through 100%.
+        private static readonly string[] BatteryGlyphs =
+        [
+            "\uE850", "\uE851", "\uE852", "\uE853", "\uE854", "\uE855",
+            "\uE856", "\uE857", "\uE858", "\uE859", "\uE83F"
+        ];
+
+        private static readonly string[] ChargingBatteryGlyphs =
+        [
+            "\uE85A", "\uE85B", "\uE85C", "\uE85D", "\uE85E", "\uE85F",
+            "\uE860", "\uE861", "\uE862", "\uE83E", "\uEA93"
+        ];
+
+        private static readonly string[] BatterySaverGlyphs =
+        [
+            "\uE863", "\uE864", "\uE865", "\uE866", "\uE867", "\uE868",
+            "\uE869", "\uE86A", "\uE86B", "\uEA94", "\uEA95"
+        ];
+
         private readonly BatteryService _batteryService = new BatteryService();
         private readonly object _resultsLock = new object();
         private IPublicAPI _api;
@@ -183,7 +202,7 @@ namespace Flow.Launcher.Plugin.FlowBattery
                     }),
                     Glyph = new GlyphInfo(
                         FontFamily: "/Resources/#Segoe Fluent Icons",
-                        Glyph: "\uE83F"),
+                        Glyph: GetBatteryGlyph(percentage, isPowerSaving, chargingStatus)),
                 },
                 new Result
                 {
@@ -228,6 +247,21 @@ namespace Flow.Launcher.Plugin.FlowBattery
             }
 
             return results;
+        }
+
+        private static string GetBatteryGlyph(int percentage, bool? isPowerSaving, ChargingStatus chargingStatus)
+        {
+            if (percentage is < 0 or > 100 || chargingStatus == ChargingStatus.NoBattery)
+                return "\uE996"; // BatteryUnknown
+
+            var glyphs = chargingStatus switch
+            {
+                ChargingStatus.Charging => ChargingBatteryGlyphs,
+                _ when isPowerSaving is true => BatterySaverGlyphs,
+                _ => BatteryGlyphs,
+            };
+
+            return glyphs[percentage / 10];
         }
 
         private bool OpenWindowsSettings(string uri, string titleKey)

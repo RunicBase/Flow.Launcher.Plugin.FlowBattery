@@ -14,6 +14,16 @@ namespace Flow.Launcher.Plugin.FlowBattery.Native
         internal static readonly Guid PowerSavingStatus =
             new Guid("E00958C0-C213-4ACE-AC77-FECCED2EEEA5");
 
+        internal static readonly Guid EnergySaverStatus =
+            new Guid("550E8400-E29B-41D4-A716-446655440000");
+
+        internal enum EnergySaverState
+        {
+            Off = 0,
+            Standard = 1,
+            HighSavings = 2,
+        }
+
         [UnmanagedFunctionPointer(CallingConvention.Winapi)]
         internal delegate uint PowerNotificationCallback(
             IntPtr context,
