@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Runtime.InteropServices;
+using System.Threading;
 using Flow.Launcher.Plugin.FlowBattery.Native;
 using Windows.Devices.Power;
 using Windows.System.Power;
@@ -12,8 +13,8 @@ public class BatteryService : IDisposable
     private const byte NoSystemBattery = 0x80;
     private const byte UnknownBatteryFlags = 0xFF;
 
-    private volatile int _cachedPercentage = -1;
-    private volatile int _cachedPowerSavingStatus = -1;
+    private int _cachedPercentage = -1;
+    private int _cachedPowerSavingStatus = -1;
     private volatile ChargingStatus _cachedChargingStatus;
 
     private IntPtr _batteryRegistrationHandle;
@@ -27,6 +28,8 @@ public class BatteryService : IDisposable
     private readonly object _chargingStatusLock = new object();
 
     private readonly NativeMethods.PowerNotificationCallback _callback;
+
+    internal event Action PowerStatusChanged;
 
     public BatteryService()
     {
@@ -48,8 +51,8 @@ public class BatteryService : IDisposable
                 RegisterChargingNotifications();
             }
 
-            int percentage = _cachedPercentage;
-            int powerSavingStatus = _cachedPowerSavingStatus;
+            int percentage = Volatile.Read(ref _cachedPercentage);
+            int powerSavingStatus = Volatile.Read(ref _cachedPowerSavingStatus);
             ChargingStatus chargingStatus = _batteryStatusSubscribed && _powerSupplyStatusSubscribed
                 ? _cachedChargingStatus
                 : ChargingStatus.Unknown;
@@ -117,7 +120,7 @@ public class BatteryService : IDisposable
         uint type,
         IntPtr setting)
     {
-        if (type != NativeMethods.PowerSettingChange ||
+        if (_disposed || type != NativeMethods.PowerSettingChange ||
             setting == IntPtr.Zero)
             return 0;
 
@@ -134,11 +137,17 @@ public class BatteryService : IDisposable
         int value = Marshal.ReadInt32(setting, offset);
 
         if (notification.PowerSetting == NativeMethods.BatteryPercentageRemaining)
-            _cachedPercentage = value is >= 0 and <= 100 ? value : -1;
+            UpdateCachedValue(ref _cachedPercentage, value is >= 0 and <= 100 ? value : -1);
         else if (notification.PowerSetting == NativeMethods.PowerSavingStatus)
-            _cachedPowerSavingStatus = value is 0 or 1 ? value : -1;
+            UpdateCachedValue(ref _cachedPowerSavingStatus, value is 0 or 1 ? value : -1);
 
         return 0;
+    }
+
+    private void UpdateCachedValue(ref int cache, int value)
+    {
+        if (Interlocked.Exchange(ref cache, value) != value)
+            PowerStatusChanged?.Invoke();
     }
 
     private void RegisterChargingNotifications()
@@ -167,10 +176,16 @@ public class BatteryService : IDisposable
             if (_disposed)
                 return;
 
-            _cachedChargingStatus = NativeMethods.GetSystemPowerStatus(out SystemPowerStatus status)
+            var chargingStatus = NativeMethods.GetSystemPowerStatus(out SystemPowerStatus status)
                 ? GetChargingStatus(status)
                 : ChargingStatus.Unknown;
+            if (chargingStatus == _cachedChargingStatus)
+                return;
+
+            _cachedChargingStatus = chargingStatus;
         }
+
+        PowerStatusChanged?.Invoke();
     }
 
     private static ChargingStatus GetChargingStatus(SystemPowerStatus status)

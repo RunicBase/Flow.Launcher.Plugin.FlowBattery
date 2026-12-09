@@ -2,24 +2,48 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Threading;
+using System.Threading.Tasks;
 using Flow.Launcher.Plugin;
 using Flow.Launcher.Plugin.FlowBattery.Services;
 
 namespace Flow.Launcher.Plugin.FlowBattery
 {
-    public class FlowBattery : IPlugin, IPluginI18n, IDisposable
+    public class FlowBattery : IAsyncPlugin, IPluginI18n, IResultUpdated, IDisposable
     {
         private const string TranslationPrefix = "flowlauncher_plugin_flowbattery_";
         private const string BatterySaverSettingsUri = "ms-settings:batterysaver-settings";
 
         private readonly BatteryService _batteryService = new BatteryService();
+        private readonly object _resultsLock = new object();
         private IPublicAPI _api;
         private int? _batteryHealthPercentage;
+        private Query _activeQuery;
+        private CancellationToken _activeToken;
+        private (int Percentage, bool? IsPowerSaving, ChargingStatus Charging) _shownStatus;
+        private long _statusRevision;
+        private long _shownRevision;
+        private bool _windowVisible;
+        private bool _updateQueued;
+        private bool _disposed;
 
-        public void Init(PluginInitContext context)
+        public event ResultUpdatedEventHandler ResultsUpdated;
+
+        public Task InitAsync(PluginInitContext context)
         {
-            _api = context.API;
-            _batteryHealthPercentage = _batteryService.ReadBatteryHealthPercentage();
+            lock (_resultsLock)
+            {
+                if (!_disposed)
+                {
+                    _api = context.API;
+                    _batteryHealthPercentage = _batteryService.ReadBatteryHealthPercentage();
+                    _api.VisibilityChanged += OnVisibilityChanged;
+                    _windowVisible = _api.IsMainWindowVisible();
+                    _batteryService.PowerStatusChanged += OnPowerStatusChanged;
+                }
+            }
+
+            return Task.CompletedTask;
         }
 
         public string GetTranslatedPluginTitle() => Translate("title");
@@ -28,9 +52,119 @@ namespace Flow.Launcher.Plugin.FlowBattery
 
         private string Translate(string key) => _api.GetTranslation(TranslationPrefix + key);
 
-        public List<Result> Query(Query query)
+        public Task<List<Result>> QueryAsync(Query query, CancellationToken token)
         {
-            var (percentage, isPowerSaving, chargingStatus) = _batteryService.GetPowerStatus();
+            token.ThrowIfCancellationRequested();
+            long revision;
+            lock (_resultsLock)
+                revision = _statusRevision;
+
+            var status = _batteryService.GetPowerStatus();
+            token.ThrowIfCancellationRequested();
+            var results = CreateResults(status);
+
+            lock (_resultsLock)
+            {
+                token.ThrowIfCancellationRequested();
+                if (!_disposed)
+                {
+                    _activeQuery = string.IsNullOrEmpty(query.ActionKeyword) ? null : query;
+                    _activeToken = token;
+                    _shownStatus = status;
+                    _shownRevision = revision;
+                    QueueUpdateIfNeeded();
+                }
+            }
+
+            return Task.FromResult(results);
+        }
+
+        private void OnVisibilityChanged(object sender, VisibilityChangedEventArgs args)
+        {
+            lock (_resultsLock)
+            {
+                _windowVisible = args.IsVisible;
+                QueueUpdateIfNeeded();
+            }
+        }
+
+        private void OnPowerStatusChanged()
+        {
+            lock (_resultsLock)
+            {
+                _statusRevision++;
+                QueueUpdateIfNeeded();
+            }
+        }
+
+        private bool CanUpdateResults() =>
+            !_disposed && _windowVisible && _activeQuery != null && !_activeToken.IsCancellationRequested;
+
+        private void QueueUpdateIfNeeded()
+        {
+            if (!_updateQueued && CanUpdateResults() && _shownRevision != _statusRevision && ResultsUpdated != null)
+            {
+                _updateQueued = ThreadPool.UnsafeQueueUserWorkItem(
+                    static plugin => plugin.PublishPendingResults(), this, preferLocal: false);
+            }
+        }
+
+        private void PublishPendingResults()
+        {
+            try
+            {
+                while (true)
+                {
+                    Query query;
+                    CancellationToken token;
+                    long revision;
+                    lock (_resultsLock)
+                    {
+                        if (!CanUpdateResults() || _shownRevision == _statusRevision || !_api.IsMainWindowVisible())
+                        {
+                            _updateQueued = false;
+                            return;
+                        }
+
+                        query = _activeQuery;
+                        token = _activeToken;
+                        revision = _statusRevision;
+                    }
+
+                    // Power events can enter the results lock while the service is registering.
+                    var status = _batteryService.GetPowerStatus();
+                    lock (_resultsLock)
+                    {
+                        if (!CanUpdateResults() || !ReferenceEquals(query, _activeQuery) || token != _activeToken ||
+                            revision != _statusRevision || !_api.IsMainWindowVisible())
+                            continue;
+
+                        if (status != _shownStatus && ResultsUpdated is { } publish)
+                        {
+                            var results = CreateResults(status);
+                            if (token.IsCancellationRequested || !_api.IsMainWindowVisible())
+                                continue;
+
+                            publish(this, new ResultUpdatedEventArgs { Results = results, Query = query, Token = token });
+                            _shownStatus = status;
+                        }
+
+                        _shownRevision = revision;
+                    }
+                }
+            }
+            catch (Exception exception)
+            {
+                lock (_resultsLock)
+                    _updateQueued = false;
+
+                _api.LogException(nameof(FlowBattery), "Could not update battery results.", exception);
+            }
+        }
+
+        private List<Result> CreateResults((int Percentage, bool? IsPowerSaving, ChargingStatus Charging) status)
+        {
+            var (percentage, isPowerSaving, chargingStatus) = status;
 
             var results = new List<Result>
             {
@@ -117,6 +251,19 @@ namespace Flow.Launcher.Plugin.FlowBattery
 
         public void Dispose()
         {
+            lock (_resultsLock)
+            {
+                if (_disposed)
+                    return;
+
+                _disposed = true;
+                _activeQuery = null;
+                if (_api != null)
+                    _api.VisibilityChanged -= OnVisibilityChanged;
+                _batteryService.PowerStatusChanged -= OnPowerStatusChanged;
+                ResultsUpdated = null;
+            }
+
             _batteryService.Dispose();
         }
     }

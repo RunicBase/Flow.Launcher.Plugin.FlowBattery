@@ -4,6 +4,7 @@
     <TargetFramework>net9.0-windows10.0.19041.0</TargetFramework>
     <AssemblyName>Flow.Launcher.Plugin.FlowBattery</AssemblyName>
     <PackageId>Flow.Launcher.Plugin.FlowBattery</PackageId>
+    <Version>1.1.0</Version>
     <Authors>RunicBase</Authors>
     <PackageProjectUrl>https://github.com/RunicBase/Flow.Launcher.Plugin.FlowBattery</PackageProjectUrl>
     <RepositoryUrl>https://github.com/RunicBase/Flow.Launcher.Plugin.FlowBattery</RepositoryUrl>
