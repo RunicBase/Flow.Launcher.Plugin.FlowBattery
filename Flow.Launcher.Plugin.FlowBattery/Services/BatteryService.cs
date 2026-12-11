@@ -26,11 +26,13 @@ public class BatteryService : IDisposable
     private volatile bool _disposed;
 
     private readonly object _lock = new object();
-    private readonly object _chargingStatusLock = new object();
+    private readonly object _powerStateLock = new object();
 
     private readonly NativeMethods.PowerNotificationCallback _callback;
+    private BatteryWarningState _warningState;
 
-    internal event Action PowerStatusChanged;
+    internal event Action<BatteryWarning?> PowerStatusChanged;
+    internal Action<string> LogRegistrationFailure { private get; set; }
 
     public BatteryService()
     {
@@ -44,22 +46,7 @@ public class BatteryService : IDisposable
             if (_disposed)
                 return (-1, null, ChargingStatus.Unknown);
 
-            if (!_registrationAttempted)
-            {
-                _registrationAttempted = true;
-                _batteryRegistrationHandle = RegisterNotification(NativeMethods.BatteryPercentageRemaining);
-
-                if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 26100))
-                {
-                    _powerSavingRegistrationHandle = RegisterNotification(NativeMethods.EnergySaverStatus);
-                    _usesEnergySaverStatus = _powerSavingRegistrationHandle != IntPtr.Zero;
-                }
-
-                if (!_usesEnergySaverStatus)
-                    _powerSavingRegistrationHandle = RegisterNotification(NativeMethods.PowerSavingStatus);
-
-                RegisterChargingNotifications();
-            }
+            StartMonitoring();
 
             int percentage = Volatile.Read(ref _cachedPercentage);
             int powerSavingStatus = Volatile.Read(ref _cachedPowerSavingStatus);
@@ -83,6 +70,60 @@ public class BatteryService : IDisposable
 
             return (percentage, powerSavingStatus == -1 ? null : powerSavingStatus == 1, chargingStatus);
         }
+    }
+
+    internal void ConfigureWarnings(int? lowThreshold, int? highThreshold)
+    {
+        bool startMonitoring;
+        lock (_powerStateLock)
+        {
+            startMonitoring = _warningState == null && (lowThreshold.HasValue || highThreshold.HasValue);
+            if (startMonitoring)
+            {
+                _warningState = new BatteryWarningState();
+                _warningState.Observe(_cachedPercentage, _cachedChargingStatus);
+            }
+
+            _warningState?.Configure(lowThreshold, highThreshold);
+        }
+
+        if (startMonitoring)
+        {
+            lock (_lock)
+            {
+                if (!_disposed)
+                    StartMonitoring();
+            }
+        }
+    }
+
+    internal bool CompleteWarning(BatteryWarning warning, bool show)
+    {
+        lock (_powerStateLock)
+            return _warningState?.CompleteWarning(warning, show) == true;
+    }
+
+    private void StartMonitoring()
+    {
+        if (_registrationAttempted)
+            return;
+
+        _registrationAttempted = true;
+        _batteryRegistrationHandle = RegisterNotification(
+            NativeMethods.BatteryPercentageRemaining, nameof(NativeMethods.BatteryPercentageRemaining));
+
+        if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 26100))
+        {
+            _powerSavingRegistrationHandle = RegisterNotification(
+                NativeMethods.EnergySaverStatus, nameof(NativeMethods.EnergySaverStatus));
+            _usesEnergySaverStatus = _powerSavingRegistrationHandle != IntPtr.Zero;
+        }
+
+        if (!_usesEnergySaverStatus)
+            _powerSavingRegistrationHandle = RegisterNotification(
+                NativeMethods.PowerSavingStatus, nameof(NativeMethods.PowerSavingStatus));
+
+        RegisterChargingNotifications();
     }
 
     public int? ReadBatteryHealthPercentage()
@@ -109,7 +150,7 @@ public class BatteryService : IDisposable
         }
     }
 
-    private IntPtr RegisterNotification(Guid settingGuid)
+    private IntPtr RegisterNotification(Guid settingGuid, string settingName)
     {
         var parameters = new NativeMethods.DeviceNotifySubscribeParameters
         {
@@ -123,7 +164,11 @@ public class BatteryService : IDisposable
             ref parameters,
             out IntPtr handle);
 
-        return result == 0 ? handle : IntPtr.Zero;
+        if (result == 0)
+            return handle;
+
+        LogRegistrationFailure?.Invoke($"Could not register {settingName} (Windows error {result}).");
+        return IntPtr.Zero;
     }
 
     private uint OnPowerSettingChanged(
@@ -148,7 +193,7 @@ public class BatteryService : IDisposable
         int value = Marshal.ReadInt32(setting, offset);
 
         if (notification.PowerSetting == NativeMethods.BatteryPercentageRemaining)
-            UpdateCachedValue(ref _cachedPercentage, value is >= 0 and <= 100 ? value : -1);
+            UpdateBatteryPercentage(value is >= 0 and <= 100 ? value : -1);
         else if (notification.PowerSetting == NativeMethods.PowerSavingStatus)
             UpdateCachedValue(ref _cachedPowerSavingStatus, value is 0 or 1 ? value : -1);
         else if (notification.PowerSetting == NativeMethods.EnergySaverStatus)
@@ -162,23 +207,41 @@ public class BatteryService : IDisposable
         return 0;
     }
 
+    private void UpdateBatteryPercentage(int percentage)
+    {
+        BatteryWarning? warning;
+        lock (_powerStateLock)
+        {
+            if (_cachedPercentage == percentage)
+                return;
+
+            Volatile.Write(ref _cachedPercentage, percentage);
+            warning = _warningState?.Observe(percentage, _cachedChargingStatus);
+        }
+
+        PowerStatusChanged?.Invoke(warning);
+    }
+
     private void UpdateCachedValue(ref int cache, int value)
     {
         if (Interlocked.Exchange(ref cache, value) != value)
-            PowerStatusChanged?.Invoke();
+            PowerStatusChanged?.Invoke(null);
     }
 
     private void RegisterChargingNotifications()
     {
+        string eventName = nameof(PowerManager.BatteryStatusChanged);
         try
         {
             PowerManager.BatteryStatusChanged += OnChargingStatusChanged;
             _batteryStatusSubscribed = true;
+            eventName = nameof(PowerManager.PowerSupplyStatusChanged);
             PowerManager.PowerSupplyStatusChanged += OnChargingStatusChanged;
             _powerSupplyStatusSubscribed = true;
         }
         catch (Exception exception) when (exception is COMException or UnauthorizedAccessException)
         {
+            LogRegistrationFailure?.Invoke($"Could not register {eventName} (HRESULT 0x{exception.HResult:X8}).");
             return;
         }
 
@@ -189,7 +252,9 @@ public class BatteryService : IDisposable
 
     private void RefreshChargingStatus()
     {
-        lock (_chargingStatusLock)
+        bool chargingChanged;
+        BatteryWarning? warning;
+        lock (_powerStateLock)
         {
             if (_disposed)
                 return;
@@ -197,13 +262,16 @@ public class BatteryService : IDisposable
             var chargingStatus = NativeMethods.GetSystemPowerStatus(out SystemPowerStatus status)
                 ? GetChargingStatus(status)
                 : ChargingStatus.Unknown;
-            if (chargingStatus == _cachedChargingStatus)
-                return;
-
+            chargingChanged = chargingStatus != _cachedChargingStatus;
             _cachedChargingStatus = chargingStatus;
+
+            warning = _warningState?.Observe(
+                status.BatteryLifePercent <= 100 ? status.BatteryLifePercent : _cachedPercentage,
+                chargingStatus);
         }
 
-        PowerStatusChanged?.Invoke();
+        if (chargingChanged || warning.HasValue)
+            PowerStatusChanged?.Invoke(warning);
     }
 
     private static ChargingStatus GetChargingStatus(SystemPowerStatus status)

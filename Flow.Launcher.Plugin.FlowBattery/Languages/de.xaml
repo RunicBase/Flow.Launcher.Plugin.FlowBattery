@@ -26,4 +26,9 @@
     <s:String x:Key="flowlauncher_plugin_flowbattery_open_battery_settings">Akkueinstellungen öffnen</s:String>
     <s:String x:Key="flowlauncher_plugin_flowbattery_open_battery_settings_description">Öffnet die Akkuseite in den Windows-Einstellungen</s:String>
     <s:String x:Key="flowlauncher_plugin_flowbattery_open_battery_settings_error">Die Windows-Akkueinstellungen konnten nicht geöffnet werden.</s:String>
+
+    <s:String x:Key="flowlauncher_plugin_flowbattery_low_warning_setting">Bei niedrigem Akkustand warnen</s:String>
+    <s:String x:Key="flowlauncher_plugin_flowbattery_high_warning_setting">Bei hohem Ladestand benachrichtigen</s:String>
+    <s:String x:Key="flowlauncher_plugin_flowbattery_low_warning_title">Niedriger Akkustand</s:String>
+    <s:String x:Key="flowlauncher_plugin_flowbattery_high_warning_title">Gewünschter Ladestand erreicht</s:String>
 </ResourceDictionary>

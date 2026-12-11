@@ -4,7 +4,7 @@
     "Name": "FlowBattery",
     "Description": "A lightweight plugin for displaying battery level, battery health, charging status, and energy saver status.",
     "Author": "RunicBase",
-    "Version": "1.1.1",
+    "Version": "1.2.0",
     "MinimumAppVersion": "2.0.0",
     "Language": "csharp",
     "Website": "https://github.com/RunicBase/Flow.Launcher.Plugin.FlowBattery",

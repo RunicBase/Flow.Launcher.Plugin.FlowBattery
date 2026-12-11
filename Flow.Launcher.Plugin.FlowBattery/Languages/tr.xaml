@@ -26,4 +26,9 @@
     <s:String x:Key="flowlauncher_plugin_flowbattery_open_battery_settings">Pil ayarlarını aç</s:String>
     <s:String x:Key="flowlauncher_plugin_flowbattery_open_battery_settings_description">Windows Ayarları'ndaki pil sayfasını açar</s:String>
     <s:String x:Key="flowlauncher_plugin_flowbattery_open_battery_settings_error">Windows pil ayarları açılamadı.</s:String>
+
+    <s:String x:Key="flowlauncher_plugin_flowbattery_low_warning_setting">Pil seviyesi düşük olduğunda uyar</s:String>
+    <s:String x:Key="flowlauncher_plugin_flowbattery_high_warning_setting">Yüksek şarj seviyesine ulaşıldığında bildir</s:String>
+    <s:String x:Key="flowlauncher_plugin_flowbattery_low_warning_title">Düşük pil seviyesi</s:String>
+    <s:String x:Key="flowlauncher_plugin_flowbattery_high_warning_title">Hedef şarj seviyesine ulaşıldı</s:String>
 </ResourceDictionary>

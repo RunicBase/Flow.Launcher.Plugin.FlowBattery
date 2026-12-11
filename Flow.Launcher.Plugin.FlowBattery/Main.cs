@@ -4,15 +4,23 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
 using Flow.Launcher.Plugin;
 using Flow.Launcher.Plugin.FlowBattery.Services;
+using Flow.Launcher.Plugin.FlowBattery.Views;
 
 namespace Flow.Launcher.Plugin.FlowBattery
 {
-    public class FlowBattery : IAsyncPlugin, IPluginI18n, IResultUpdated, IDisposable
+    public class FlowBattery : IAsyncPlugin, IPluginI18n, IResultUpdated, ISettingProvider, IDisposable
     {
         private const string TranslationPrefix = "flowlauncher_plugin_flowbattery_";
         private const string BatterySaverSettingsUri = "ms-settings:batterysaver-settings";
+        private const string IconFontFamily = "/Resources/#Segoe Fluent Icons";
+
+        private static readonly GlyphInfo BatteryHealthGlyph = new GlyphInfo(IconFontFamily, "\uE95E");
+        private static readonly GlyphInfo PowerSavingGlyph = new GlyphInfo(IconFontFamily, "\uE8BE");
+        private static readonly GlyphInfo BatterySettingsGlyph = new GlyphInfo(IconFontFamily, "\uE713");
 
         // Segoe Fluent Icons, ordered from 0% through 100%.
         private static readonly string[] BatteryGlyphs =
@@ -35,7 +43,11 @@ namespace Flow.Launcher.Plugin.FlowBattery
 
         private readonly BatteryService _batteryService = new BatteryService();
         private readonly object _resultsLock = new object();
+        private readonly Func<ActionContext, bool> _openPowerSavingSettings;
+        private readonly Func<ActionContext, bool> _openBatterySettings;
         private IPublicAPI _api;
+        private PluginMetadata _metadata;
+        private BatteryWarningSettings _warningSettings;
         private int? _batteryHealthPercentage;
         private Query _activeQuery;
         private CancellationToken _activeToken;
@@ -48,21 +60,42 @@ namespace Flow.Launcher.Plugin.FlowBattery
 
         public event ResultUpdatedEventHandler ResultsUpdated;
 
+        public FlowBattery()
+        {
+            _openPowerSavingSettings = _ => OpenWindowsSettings(BatterySaverSettingsUri, "open_power_saving_settings");
+            _openBatterySettings = _ => OpenWindowsSettings(BatterySaverSettingsUri, "open_battery_settings");
+        }
+
         public Task InitAsync(PluginInitContext context)
         {
             lock (_resultsLock)
             {
-                if (!_disposed)
-                {
-                    _api = context.API;
-                    _batteryHealthPercentage = _batteryService.ReadBatteryHealthPercentage();
-                    _api.VisibilityChanged += OnVisibilityChanged;
-                    _windowVisible = _api.IsMainWindowVisible();
-                    _batteryService.PowerStatusChanged += OnPowerStatusChanged;
-                }
+                if (_disposed)
+                    return Task.CompletedTask;
+
+                _api = context.API;
+                _metadata = context.CurrentPluginMetadata;
+                _warningSettings = _api.LoadSettingJsonStorage<BatteryWarningSettings>();
+                _batteryHealthPercentage = _batteryService.ReadBatteryHealthPercentage();
+                _api.VisibilityChanged += OnVisibilityChanged;
+                _windowVisible = _api.IsMainWindowVisible();
+                _batteryService.PowerStatusChanged += OnPowerStatusChanged;
+                _batteryService.LogRegistrationFailure = message =>
+                    _api.LogWarn(nameof(FlowBattery), message);
             }
 
+            ApplyWarningSettings();
             return Task.CompletedTask;
+        }
+
+        public Control CreateSettingPanel() => new BatteryWarningSettingsControl(
+            _warningSettings, ApplyWarningSettings, _api.SaveSettingJsonStorage<BatteryWarningSettings>);
+
+        private void ApplyWarningSettings()
+        {
+            _batteryService.ConfigureWarnings(
+                _warningSettings.LowEnabled ? _warningSettings.LowThreshold : null,
+                _warningSettings.HighEnabled ? _warningSettings.HighThreshold : null);
         }
 
         public string GetTranslatedPluginTitle() => Translate("title");
@@ -107,12 +140,37 @@ namespace Flow.Launcher.Plugin.FlowBattery
             }
         }
 
-        private void OnPowerStatusChanged()
+        private void OnPowerStatusChanged(BatteryWarning? warning)
         {
             lock (_resultsLock)
             {
+                if (_disposed)
+                    return;
+
                 _statusRevision++;
                 QueueUpdateIfNeeded();
+            }
+
+            if (warning is BatteryWarning notification)
+            {
+                if (Application.Current?.Dispatcher is { } dispatcher)
+                    dispatcher.InvokeAsync(() => ShowBatteryWarning(notification));
+                else
+                    _batteryService.CompleteWarning(notification, show: false);
+            }
+        }
+
+        private void ShowBatteryWarning(BatteryWarning warning)
+        {
+            bool show;
+            lock (_resultsLock)
+                show = !_disposed && !_metadata.Disabled;
+
+            if (_batteryService.CompleteWarning(warning, show))
+            {
+                _api.ShowMsg(
+                    Translate(warning.IsLow ? "low_warning_title" : "high_warning_title"),
+                    string.Format(Translate("battery_level"), warning.Percentage));
             }
         }
 
@@ -190,52 +248,46 @@ namespace Flow.Launcher.Plugin.FlowBattery
                 new Result
                 {
                     Title = percentage == -1
-                        ? Translate("battery_level_unavailable")
-                        : string.Format(Translate("battery_level"), percentage),
-                    SubTitle = Translate(chargingStatus switch
+                        ? _api.GetTranslation(TranslationPrefix + "battery_level_unavailable")
+                        : string.Format(_api.GetTranslation(TranslationPrefix + "battery_level"), percentage),
+                    SubTitle = _api.GetTranslation(chargingStatus switch
                     {
-                        ChargingStatus.Discharging => "battery_status_discharging",
-                        ChargingStatus.Charging => "battery_status_charging",
-                        ChargingStatus.PluggedInNotCharging => "battery_status_not_charging",
-                        ChargingStatus.NoBattery => "battery_status_no_battery",
-                        _ => "battery_status_unavailable",
+                        ChargingStatus.Discharging => TranslationPrefix + "battery_status_discharging",
+                        ChargingStatus.Charging => TranslationPrefix + "battery_status_charging",
+                        ChargingStatus.PluggedInNotCharging => TranslationPrefix + "battery_status_not_charging",
+                        ChargingStatus.NoBattery => TranslationPrefix + "battery_status_no_battery",
+                        _ => TranslationPrefix + "battery_status_unavailable",
                     }),
                     Glyph = new GlyphInfo(
-                        FontFamily: "/Resources/#Segoe Fluent Icons",
+                        FontFamily: IconFontFamily,
                         Glyph: GetBatteryGlyph(percentage, isPowerSaving, chargingStatus)),
                 },
                 new Result
                 {
                     Title = _batteryHealthPercentage is int health
-                        ? string.Format(Translate("battery_health"), health)
-                        : Translate("battery_health_unavailable"),
-                    SubTitle = Translate("battery_health_description"),
-                    Glyph = new GlyphInfo(
-                        FontFamily: "/Resources/#Segoe Fluent Icons",
-                        Glyph: "\uE95E"),
+                        ? string.Format(_api.GetTranslation(TranslationPrefix + "battery_health"), health)
+                        : _api.GetTranslation(TranslationPrefix + "battery_health_unavailable"),
+                    SubTitle = _api.GetTranslation(TranslationPrefix + "battery_health_description"),
+                    Glyph = BatteryHealthGlyph,
                 },
                 new Result
                 {
-                    Title = Translate(isPowerSaving switch
+                    Title = _api.GetTranslation(isPowerSaving switch
                     {
-                        true => "power_saving_on",
-                        false => "power_saving_off",
-                        null => "power_saving_unavailable",
+                        true => TranslationPrefix + "power_saving_on",
+                        false => TranslationPrefix + "power_saving_off",
+                        null => TranslationPrefix + "power_saving_unavailable",
                     }),
-                    SubTitle = Translate("power_saving_description"),
-                    Glyph = new GlyphInfo(
-                        FontFamily: "/Resources/#Segoe Fluent Icons",
-                        Glyph: "\uE8BE"),
-                    Action = _ => OpenWindowsSettings(BatterySaverSettingsUri, "open_power_saving_settings"),
+                    SubTitle = _api.GetTranslation(TranslationPrefix + "power_saving_description"),
+                    Glyph = PowerSavingGlyph,
+                    Action = _openPowerSavingSettings,
                 },
                 new Result
                 {
-                    Title = Translate("open_battery_settings"),
-                    SubTitle = Translate("open_battery_settings_description"),
-                    Glyph = new GlyphInfo(
-                        FontFamily: "/Resources/#Segoe Fluent Icons",
-                        Glyph: "\uE713"),
-                    Action = _ => OpenWindowsSettings(BatterySaverSettingsUri, "open_battery_settings"),
+                    Title = _api.GetTranslation(TranslationPrefix + "open_battery_settings"),
+                    SubTitle = _api.GetTranslation(TranslationPrefix + "open_battery_settings_description"),
+                    Glyph = BatterySettingsGlyph,
+                    Action = _openBatterySettings,
                 }
             };
 

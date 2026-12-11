@@ -26,4 +26,9 @@
     <s:String x:Key="flowlauncher_plugin_flowbattery_open_battery_settings">Відкрити параметри акумулятора</s:String>
     <s:String x:Key="flowlauncher_plugin_flowbattery_open_battery_settings_description">Відкриває сторінку акумулятора в параметрах Windows</s:String>
     <s:String x:Key="flowlauncher_plugin_flowbattery_open_battery_settings_error">Не вдалося відкрити параметри акумулятора Windows.</s:String>
+
+    <s:String x:Key="flowlauncher_plugin_flowbattery_low_warning_setting">Попереджати про низький заряд акумулятора</s:String>
+    <s:String x:Key="flowlauncher_plugin_flowbattery_high_warning_setting">Сповіщати про високий рівень заряду</s:String>
+    <s:String x:Key="flowlauncher_plugin_flowbattery_low_warning_title">Низький заряд акумулятора</s:String>
+    <s:String x:Key="flowlauncher_plugin_flowbattery_high_warning_title">Досягнуто цільового рівня заряду</s:String>
 </ResourceDictionary>

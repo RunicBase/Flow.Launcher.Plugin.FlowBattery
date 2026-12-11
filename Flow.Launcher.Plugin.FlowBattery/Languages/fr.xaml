@@ -26,4 +26,9 @@
     <s:String x:Key="flowlauncher_plugin_flowbattery_open_battery_settings">Ouvrir les paramètres de la batterie</s:String>
     <s:String x:Key="flowlauncher_plugin_flowbattery_open_battery_settings_description">Ouvre la page de la batterie dans les paramètres de Windows</s:String>
     <s:String x:Key="flowlauncher_plugin_flowbattery_open_battery_settings_error">Impossible d’ouvrir les paramètres de la batterie de Windows.</s:String>
+
+    <s:String x:Key="flowlauncher_plugin_flowbattery_low_warning_setting">Avertir lorsque la batterie est faible</s:String>
+    <s:String x:Key="flowlauncher_plugin_flowbattery_high_warning_setting">Notifier lorsque la charge est élevée</s:String>
+    <s:String x:Key="flowlauncher_plugin_flowbattery_low_warning_title">Batterie faible</s:String>
+    <s:String x:Key="flowlauncher_plugin_flowbattery_high_warning_title">Niveau de charge souhaité atteint</s:String>
 </ResourceDictionary>

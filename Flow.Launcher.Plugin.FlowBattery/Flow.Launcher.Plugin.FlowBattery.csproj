@@ -4,13 +4,14 @@
     <TargetFramework>net9.0-windows10.0.19041.0</TargetFramework>
     <AssemblyName>Flow.Launcher.Plugin.FlowBattery</AssemblyName>
     <PackageId>Flow.Launcher.Plugin.FlowBattery</PackageId>
-    <Version>1.1.1</Version>
+    <Version>1.2.0</Version>
     <Authors>RunicBase</Authors>
     <PackageProjectUrl>https://github.com/RunicBase/Flow.Launcher.Plugin.FlowBattery</PackageProjectUrl>
     <RepositoryUrl>https://github.com/RunicBase/Flow.Launcher.Plugin.FlowBattery</RepositoryUrl>
     <PackageTags>flow-launcher flow-plugin</PackageTags>
     <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
     <PlatformTarget>AnyCPU</PlatformTarget>
+    <UseWPF>true</UseWPF>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
   </PropertyGroup>
@@ -21,6 +22,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Page Remove="Languages\*.xaml" />
     <Content Include="plugin.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>

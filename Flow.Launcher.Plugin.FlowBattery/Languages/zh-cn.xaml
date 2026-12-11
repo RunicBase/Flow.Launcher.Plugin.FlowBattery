@@ -26,4 +26,9 @@
     <s:String x:Key="flowlauncher_plugin_flowbattery_open_battery_settings">打开电池设置</s:String>
     <s:String x:Key="flowlauncher_plugin_flowbattery_open_battery_settings_description">打开 Windows 设置中的电池页面</s:String>
     <s:String x:Key="flowlauncher_plugin_flowbattery_open_battery_settings_error">无法打开 Windows 电池设置。</s:String>
+
+    <s:String x:Key="flowlauncher_plugin_flowbattery_low_warning_setting">电池电量低时发出警告</s:String>
+    <s:String x:Key="flowlauncher_plugin_flowbattery_high_warning_setting">充电达到较高电量时通知</s:String>
+    <s:String x:Key="flowlauncher_plugin_flowbattery_low_warning_title">电池电量低</s:String>
+    <s:String x:Key="flowlauncher_plugin_flowbattery_high_warning_title">已达到目标电量</s:String>
 </ResourceDictionary>

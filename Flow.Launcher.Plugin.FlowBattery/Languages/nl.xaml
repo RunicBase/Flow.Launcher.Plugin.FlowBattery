@@ -26,4 +26,9 @@
     <s:String x:Key="flowlauncher_plugin_flowbattery_open_battery_settings">Accu-instellingen openen</s:String>
     <s:String x:Key="flowlauncher_plugin_flowbattery_open_battery_settings_description">Opent de accupagina in de Windows-instellingen</s:String>
     <s:String x:Key="flowlauncher_plugin_flowbattery_open_battery_settings_error">De accu-instellingen van Windows konden niet worden geopend.</s:String>
+
+    <s:String x:Key="flowlauncher_plugin_flowbattery_low_warning_setting">Waarschuwen bij een laag batterijniveau</s:String>
+    <s:String x:Key="flowlauncher_plugin_flowbattery_high_warning_setting">Melden bij een hoog laadniveau</s:String>
+    <s:String x:Key="flowlauncher_plugin_flowbattery_low_warning_title">Batterij bijna leeg</s:String>
+    <s:String x:Key="flowlauncher_plugin_flowbattery_high_warning_title">Gewenst laadniveau bereikt</s:String>
 </ResourceDictionary>
