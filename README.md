@@ -3,6 +3,8 @@ FlowBattery
 
 A plugin for [Flow Launcher](https://github.com/Flow-Launcher/Flow.Launcher) that provides quick access to Windows battery information.
 
+<img src=".github/screenshots/overview.png" alt="FlowBattery overview" width="600">
+
 ## ✨ Features
 
 - Current battery percentage, power source, and charging status
@@ -42,7 +44,7 @@ FlowBattery reads battery health once when the plugin loads. It compares the cur
 
 The plugin follows the language selected in Flow Launcher.
 
-**Supported languages** are Brazilian Portuguese, Dutch, English, French, German, Simplified Chinese, Spanish, Turkish, and Ukrainian. Unsupported languages fall back to English.
+**Supported languages** are Brazilian Portuguese, Dutch, English, French, German, Italian, Japanese, Korean, Polish, Russian, Simplified Chinese, Spanish, Turkish, and Ukrainian. Unsupported languages fall back to English.
 
 Some translations were created with **AI assistance**. Suggestions for improvement are welcome.
 
