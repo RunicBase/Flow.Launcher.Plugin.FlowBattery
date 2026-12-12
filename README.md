@@ -44,7 +44,7 @@ FlowBattery reads battery health once when the plugin loads. It compares the cur
 
 The plugin follows the language selected in Flow Launcher.
 
-**Supported languages** are Brazilian Portuguese, Dutch, English, French, German, Italian, Japanese, Korean, Polish, Russian, Simplified Chinese, Spanish, Turkish, and Ukrainian. Unsupported languages fall back to English.
+**Supported languages** are Brazilian Portuguese, Dutch, English, European Portuguese, French, German, Italian, Japanese, Korean, Polish, Russian, Simplified Chinese, Slovak, Spanish, Turkish, and Ukrainian. Unsupported languages fall back to English.
 
 Some translations were created with **AI assistance**. Suggestions for improvement are welcome.
 

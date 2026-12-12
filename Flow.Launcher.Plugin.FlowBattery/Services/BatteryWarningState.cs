@@ -12,12 +12,12 @@ internal sealed class BatteryWarningState
     private long _warningId;
     private int _percentage = -1;
     private ChargingStatus _charging;
-    private bool _awaitingFullCharge;
+    private bool _awaitingFinalPercentage;
 
     public void Configure(int? lowThreshold, int? highThreshold)
     {
         if (_highThreshold != highThreshold)
-            _awaitingFullCharge = false;
+            _awaitingFinalPercentage = false;
 
         if (_pendingWarning is BatteryWarning pending &&
             pending.Threshold != (pending.IsLow ? lowThreshold : highThreshold))
@@ -43,7 +43,7 @@ internal sealed class BatteryWarningState
         {
             _percentage = -1;
             _charging = charging;
-            _awaitingFullCharge = false;
+            _awaitingFinalPercentage = false;
             if (charging == ChargingStatus.NoBattery)
             {
                 _onBattery = null;
@@ -63,13 +63,13 @@ internal sealed class BatteryWarningState
             _onBattery = onBattery;
             _notified = false;
             _pendingWarning = null;
-            _awaitingFullCharge = false;
+            _awaitingFinalPercentage = false;
             return null;
         }
 
         if (_notified || _pendingWarning.HasValue || previous < 0 || percentage < 0)
         {
-            _awaitingFullCharge = false;
+            _awaitingFinalPercentage = false;
             return null;
         }
 
@@ -80,16 +80,19 @@ internal sealed class BatteryWarningState
             return null;
         }
 
+        if (_highThreshold is not int high)
+            return null;
+
         bool chargingOrFinishing = charging == ChargingStatus.Charging ||
-            previousCharging == ChargingStatus.Charging || (_awaitingFullCharge && percentage == 100);
+            previousCharging == ChargingStatus.Charging || _awaitingFinalPercentage;
 
-        // Windows can stop reporting Charging just before the final 100% sample.
-        if (charging == ChargingStatus.Charging)
-            _awaitingFullCharge = false;
-        else if (previousCharging == ChargingStatus.Charging)
-            _awaitingFullCharge = _highThreshold == 100;
+        // Windows can report several rising percentages after charging stops.
+        // A drop ends the sequence so a later rebound cannot trigger a warning.
+        _awaitingFinalPercentage = chargingOrFinishing &&
+            charging == ChargingStatus.PluggedInNotCharging &&
+            percentage >= previous && percentage < high;
 
-        if (chargingOrFinishing && _highThreshold is int high && previous < high && percentage >= high)
+        if (chargingOrFinishing && previous < high && percentage >= high)
             return _pendingWarning = new BatteryWarning(false, percentage, high, ++_warningId);
         return null;
     }
